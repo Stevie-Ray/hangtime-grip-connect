@@ -67,6 +67,8 @@ export interface ICTS500 extends IDevice {
 
   /**
    * Configures the transparent UART baud rate on the device.
+   *
+   * This changes the scale MCU's UART speed. A mismatch with the Bluetooth module can interrupt communication.
    * @param {CTS500BaudRate} baudRate - Desired baud rate.
    * @returns {Promise<void>} A Promise that resolves when the command has been acknowledged.
    */
