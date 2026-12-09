@@ -10,11 +10,15 @@ export function updateSettingsFeedback(appElement: HTMLDivElement, status: strin
 }
 
 export function executeSettingsAction(appElement: HTMLDivElement, state: AppState, action: SettingsActionId): void {
+  const device = getActiveDevice()
   void runSettingsAction({
     action,
     appElement,
-    device: getActiveDevice(),
-    setFeedback: (status, output) => updateSettingsFeedback(appElement, status, output),
+    device,
+    setFeedback: (status, output) => {
+      if (action === "system-info" && getActiveDevice() !== device) return
+      updateSettingsFeedback(appElement, status, output)
+    },
     onTareStarted: () => {
       state.isDeviceTared = true
     },

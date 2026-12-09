@@ -33,6 +33,8 @@ interface RunSettingsActionOptions {
   onTareStarted?: () => void
 }
 
+const systemInfoReads = new WeakMap<ConnectedDevice, Promise<string>>()
+
 function parseCalibrationCurveInput(raw: string): Uint8Array | null {
   const trimmed = raw.trim()
   if (!trimmed) return new Uint8Array(0)
@@ -258,18 +260,18 @@ async function readSystemInfo(device: ConnectedDevice): Promise<string> {
 
   const header = `${formatDeviceDisplayName(device)} Info`
 
-  const values = await Promise.all(
-    availableRead.map(async (command) => {
-      try {
-        const value = await command.read(device)
-        if (value == null || value === "") return `${command.label}: Unavailable`
-        if (typeof value === "object") return `${command.label}: ${JSON.stringify(value)}`
-        return `${command.label}: ${String(value)}`
-      } catch (error: unknown) {
-        return `${command.label}: ${error instanceof Error ? error.message : "Read failed"}`
-      }
-    }),
-  )
+  // Web Bluetooth can reject overlapping GATT operations on one connection.
+  const values: string[] = []
+  for (const command of availableRead) {
+    try {
+      const value = await command.read(device)
+      if (value == null || value === "") values.push(`${command.label}: Unavailable`)
+      else if (typeof value === "object") values.push(`${command.label}: ${JSON.stringify(value)}`)
+      else values.push(`${command.label}: ${String(value)}`)
+    } catch (error: unknown) {
+      values.push(`${command.label}: ${error instanceof Error ? error.message : "Read failed"}`)
+    }
+  }
 
   return `${header}\n\n${values.join("\n")}`
 }
@@ -294,8 +296,12 @@ export async function runSettingsAction(options: RunSettingsActionOptions): Prom
     }
 
     if (action === "system-info") {
-      const output = await readSystemInfo(device)
-      setFeedback("", output)
+      let reading = systemInfoReads.get(device)
+      if (!reading) {
+        reading = readSystemInfo(device).finally(() => systemInfoReads.delete(device))
+        systemInfoReads.set(device, reading)
+      }
+      setFeedback("", await reading)
       return
     }
 
