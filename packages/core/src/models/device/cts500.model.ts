@@ -46,6 +46,21 @@ function buildCommand(opcode: number, payload: readonly [number, number, number]
   return frame
 }
 
+/**
+ * Error thrown when a CTS500 command gets no matching answer in time.
+ * The message names the command opcode when it is known.
+ */
+class CTS500TimeoutError extends Error {
+  override name = "CTS500TimeoutError"
+
+  constructor(opcode?: number) {
+    const command = opcode === undefined ? "" : ` to command 0x${opcode.toString(16).padStart(2, "0").toUpperCase()}`
+    super(
+      `Timed out waiting for CTS500 response${command}. If every command times out, see the troubleshooting section of the CTS500 docs.`,
+    )
+  }
+}
+
 interface PendingFrame {
   match(frame: Uint8Array): boolean
   reject(error: Error): void
@@ -219,7 +234,7 @@ export class CTS500 extends Device implements ICTS500 {
    * @returns {Promise<void>} A promise that resolves when the command is acknowledged.
    */
   powerOnReset = async (enabled: boolean): Promise<void> => {
-    await this.expectAck(this.commands.POWER_ON_RESET as number, [0x00, 0x00, enabled ? 0x01 : 0x00])
+    await this.expectAck(buildCommand(this.commands.POWER_ON_RESET as number, [0x00, 0x00, enabled ? 0x01 : 0x00]))
   }
 
   /**
@@ -228,11 +243,13 @@ export class CTS500 extends Device implements ICTS500 {
    * @returns {Promise<void>} A promise that resolves when the command is acknowledged.
    */
   peakMode = async (enabled = true): Promise<void> => {
-    await this.expectAck(this.commands.PEAK_MODE as number, [0x00, 0x00, enabled ? 0x01 : 0x00])
+    await this.expectAck(buildCommand(this.commands.PEAK_MODE as number, [0x00, 0x00, enabled ? 0x01 : 0x00]))
   }
 
   /**
    * Configures the device UART baud rate.
+   *
+   * This changes the scale MCU's UART speed. A mismatch with the Bluetooth module can interrupt communication.
    * @param {CTS500BaudRate} baudRate - Desired baud rate.
    * @returns {Promise<void>} A promise that resolves when the command is acknowledged.
    */
@@ -297,7 +314,9 @@ export class CTS500 extends Device implements ICTS500 {
         command,
         (frame) =>
           // The device can start auto-uploading before it echoes the start command, so the first weight frame also confirms success.
-          this.isAckFrame(frame, command[1], [command[2], command[3], command[4]]) || this.isWeightFrame(frame),
+          this.isAckFrame(frame, command[1], [command[2], command[3], command[4]]) ||
+          this.isCommandResponse(frame, command[1]) ||
+          this.isWeightFrame(frame),
       )
     } catch (error) {
       this.isStreaming = false
@@ -317,7 +336,13 @@ export class CTS500 extends Device implements ICTS500 {
   stop = async (): Promise<void> => {
     this.isStreaming = false
     const command = this.commands.STOP_WEIGHT_MEAS as Uint8Array
-    await this.queryFrame(command, (frame) => this.isAckFrame(frame, command[1], [command[2], command[3], command[4]]))
+    await this.queryFrame(
+      command,
+      // Some devices answer STOP with a typed `05 80 AB` response instead of a 6-byte echo.
+      (frame) =>
+        this.isAckFrame(frame, command[1], [command[2], command[3], command[4]]) ||
+        this.isCommandResponse(frame, command[1]),
+    )
   }
 
   /**
@@ -350,9 +375,21 @@ export class CTS500 extends Device implements ICTS500 {
     this.updateTimestamp()
     this.clearTareOffset()
     const command = this.commands.TARE_SCALE as Uint8Array
-    void this.queryFrame(command, (frame) =>
-      this.isAckFrame(frame, command[1], [command[2], command[3], command[4]]),
+    const wasStreaming = this.isStreaming
+    void this.queryFrame(
+      command,
+      // Some firmware sends a single weight sample in response to an idle tare.
+      // During a stream, ordinary samples can arrive before the tare is applied.
+      (frame) =>
+        this.isAckFrame(frame, command[1], [command[2], command[3], command[4]]) ||
+        this.isCommandResponse(frame, command[1]) ||
+        (!wasStreaming && !this.isStreaming && this.isWeightFrame(frame)),
     ).catch((error: Error) => {
+      if (error instanceof CTS500TimeoutError) {
+        console.warn("CTS500 did not confirm the tare command.")
+        return
+      }
+
       console.error(error)
     })
     return true
@@ -376,7 +413,7 @@ export class CTS500 extends Device implements ICTS500 {
    * @returns {Promise<void>} A promise that resolves when the command is acknowledged.
    */
   zero = async (): Promise<void> => {
-    await this.expectAck(this.commands.ZERO_SCALE as number)
+    await this.expectAck(this.commands.ZERO_SCALE as Uint8Array)
   }
 
   /**
@@ -433,7 +470,14 @@ export class CTS500 extends Device implements ICTS500 {
     match: (frame: Uint8Array) => boolean,
   ): Promise<Uint8Array | undefined> => {
     return await this.enqueueRequest(async () => {
-      const waitForFrame = this.waitForFrame(match)
+      const waitForFrame = this.waitForFrame(
+        match,
+        CTS500_RESPONSE_TIMEOUT_MS,
+        message instanceof Uint8Array ? message[1] : undefined,
+      )
+      // The wait can reject before it is awaited: when the write fails, or when the timeout fires during a slow write.
+      // Mark it as handled so Node does not report an unhandled rejection. The await below still rethrows the error.
+      void waitForFrame.catch(() => undefined)
 
       try {
         await this.write("cts500", "tx", message, 0)
@@ -446,13 +490,15 @@ export class CTS500 extends Device implements ICTS500 {
   }
 
   /**
-   * Sends a command that should be acknowledged with a 6-byte echo frame.
+   * Sends a command that should be acknowledged with either a 6-byte echo frame or a typed `05 80 <opcode>` response.
    */
-  private expectAck = async (
-    opcode: number,
-    payload: readonly [number, number, number] = [0x00, 0x00, 0x00],
-  ): Promise<void> => {
-    await this.queryFrame(buildCommand(opcode, payload), (frame) => this.isAckFrame(frame, opcode, payload))
+  private expectAck = async (command: Uint8Array): Promise<void> => {
+    const opcode = command[1]
+    await this.queryFrame(
+      command,
+      (frame) =>
+        this.isAckFrame(frame, opcode, [command[2], command[3], command[4]]) || this.isCommandResponse(frame, opcode),
+    )
   }
 
   /**
@@ -463,13 +509,10 @@ export class CTS500 extends Device implements ICTS500 {
     payload: readonly [number, number, number] = [0x00, 0x00, 0x00],
   ): Promise<void> => {
     try {
-      await this.queryFrame(
-        buildCommand(opcode, payload),
-        (frame) => this.isAckFrame(frame, opcode, payload) || this.isCommandResponse(frame, opcode),
-      )
+      await this.expectAck(buildCommand(opcode, payload))
     } catch (error) {
       // Some CTS firmwares apply UART/A-D rate changes immediately and do not echo a matching confirmation frame back over BLE.
-      if (error instanceof Error && error.message === "Timed out waiting for CTS500 response") {
+      if (error instanceof CTS500TimeoutError) {
         return
       }
 
@@ -615,6 +658,7 @@ export class CTS500 extends Device implements ICTS500 {
     return (
       frame.length === CTS500_DATA_FRAME_LENGTH &&
       frame[0] === CTS500_HEADER &&
+      // Real hardware sends 0x40 in byte 1. This status byte is not part of the weight.
       frame[1] !== CTS500_RESPONSE_FLAG &&
       !this.commandOpcodes.has(frame[1]) &&
       this.isValidFrame(frame)
@@ -670,6 +714,7 @@ export class CTS500 extends Device implements ICTS500 {
   private waitForFrame = (
     match: (frame: Uint8Array) => boolean,
     timeoutMs = CTS500_RESPONSE_TIMEOUT_MS,
+    opcode?: number,
   ): Promise<Uint8Array> => {
     // CTS uses one transparent UART channel for both commands and telemetry, so only one response wait can be active at a time.
     if (this.pendingFrame) {
@@ -683,7 +728,7 @@ export class CTS500 extends Device implements ICTS500 {
         }
 
         this.pendingFrame = undefined
-        reject(new Error("Timed out waiting for CTS500 response"))
+        reject(new CTS500TimeoutError(opcode))
       }, timeoutMs)
 
       this.pendingFrame = {
