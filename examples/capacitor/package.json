@@ -20,15 +20,15 @@
     "open:ios": "npx cap open ios"
   },
   "dependencies": {
-    "@capacitor-community/bluetooth-le": "^8.3.0",
-    "@capacitor/android": "^8.6.2",
-    "@capacitor/core": "^8.6.2",
-    "@capacitor/ios": "^8.6.2",
+    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@capacitor/splash-screen": "^8.0.2",
     "@hangtime/grip-connect-capacitor": "^0.15.2"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.2",
-    "vite": "^8.3.8"
+    "@capacitor/cli": "^8.6.3",
+    "vite": "^8.4.2"
   }
 }

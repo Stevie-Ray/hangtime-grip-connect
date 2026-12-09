@@ -14,13 +14,13 @@
     "@fortawesome/free-brands-svg-icons": "^7.3.1",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@hangtime/grip-connect": "^0.15.1",
-    "chart.js": "^4.6.1",
-    "fflate": "^0.8.3"
+    "chart.js": "^4.6.3",
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@^7.0.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vite": "^8.3.8",
+    "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0"
   }
 }

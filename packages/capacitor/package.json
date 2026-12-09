@@ -49,8 +49,8 @@
     "build": "tsc --build"
   },
   "dependencies": {
-    "@capacitor-community/bluetooth-le": "^8.3.0",
-    "@capacitor/filesystem": "^8.1.5",
+    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor/filesystem": "^8.1.6",
     "@hangtime/grip-connect": "^0.15.1"
   },
   "devDependencies": {
