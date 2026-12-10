@@ -1,5 +1,17 @@
 # @hangtime/cli
 
+## 0.15.3
+
+### Patch Changes
+
+- b206943: Document the Huaying Scales CTS-300/CTS-500 models and their differences.
+- 5ce8e40: Stop CTS500 weight uploads before closing the Bluetooth connection, even if the current session never started
+  a stream. Await `disconnect()` before exiting to give the scale time to acknowledge the stop command. The CLI gives
+  disconnect up to three seconds on shutdown and exits immediately on a second Ctrl+C.
+- Updated dependencies [b206943]
+- Updated dependencies [5ce8e40]
+  - @hangtime/grip-connect-runtime@0.15.3
+
 ## 0.15.0
 
 ### Patch Changes

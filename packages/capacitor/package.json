@@ -1,6 +1,6 @@
 {
   "name": "@hangtime/grip-connect-capacitor",
-  "version": "0.15.2",
+  "version": "0.15.3",
   "description": "Capacitor plugin for Grip Connect devices",
   "keywords": [
     "auroraboard",
@@ -51,7 +51,7 @@
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^8.4.0",
     "@capacitor/filesystem": "^8.1.6",
-    "@hangtime/grip-connect": "^0.15.1"
+    "@hangtime/grip-connect": "^0.15.3"
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@^7.0.2",
