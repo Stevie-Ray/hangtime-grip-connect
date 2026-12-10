@@ -12,6 +12,7 @@ import { createRequire } from "node:module"
 import process from "node:process"
 import { Command } from "commander"
 import { devices } from "./devices/index.js"
+import { exitAfterPendingWork } from "./utils.js"
 
 const require = createRequire(import.meta.url)
 const { version } = require("../package.json") as { version: string }
@@ -132,7 +133,7 @@ function normalizeDeviceFirstArgv(argv: string[]): string[] {
 
 process.on("unhandledRejection", (reason: unknown) => {
   if (isPromptExitError(reason)) {
-    process.exit(0)
+    exitAfterPendingWork(0)
   }
 })
 
@@ -161,8 +162,11 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  if (isPromptExitError(error)) process.exit(0)
+  if (isPromptExitError(error)) {
+    exitAfterPendingWork(0)
+    return
+  }
   const message = error instanceof Error ? error.message : String(error)
   console.error(`\n${message}`)
-  process.exit(1)
+  exitAfterPendingWork(1)
 })

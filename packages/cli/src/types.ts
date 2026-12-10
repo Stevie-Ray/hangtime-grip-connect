@@ -203,7 +203,7 @@ export interface CliDevice {
   /** Connect to the device, invoking the callback on success. */
   connect(callback: () => Promise<void>): Promise<void>
   /** Disconnect the device gracefully. */
-  disconnect(): void
+  disconnect(): void | Promise<void>
   /** Reboot the device immediately, when supported. */
   reboot?(): Promise<void>
   /** Register a callback for incoming force measurements. Optional unit: "kg" (default), "lbs", or "n". */

@@ -46,9 +46,21 @@ export class CTS500 extends CTS500Base {
     }
   }
 
-  override disconnect = async (): Promise<void> => {
-    if (this.device) {
-      await this.manager.cancelDeviceConnection(this.device.id)
+  protected override hasDisconnectLink(): boolean {
+    return this.device !== undefined
+  }
+
+  protected override async disconnectTransport(): Promise<void> {
+    const device = this.device
+    try {
+      if (device) {
+        await this.manager.cancelDeviceConnection(device.id)
+        if (this.device === device) {
+          delete this.device
+        }
+      }
+    } finally {
+      await super.disconnectTransport()
     }
   }
 

@@ -76,6 +76,10 @@ interface PendingFrame {
  * {@link https://www.alibaba.com/product-detail/Mini-Climbing-Training-Scale-CTS500-Aluminum_1601637814595.html}
  */
 export class CTS500 extends Device implements ICTS500 {
+  // Device.disconnect is an instance field, so super.disconnect is unavailable.
+  private readonly disconnectGatt = (this as Device).disconnect
+  private disconnecting: Promise<void> | undefined
+  private connectionGeneration = 0
   private bufferedFrames = new Uint8Array(0)
   private pendingFrame: PendingFrame | undefined = undefined
   private requestQueue: Promise<void> = Promise.resolve()
@@ -179,6 +183,54 @@ export class CTS500 extends Device implements ICTS500 {
         this.commandOpcodes.add(command[1])
       }
     }
+  }
+
+  /**
+   * Sends `STOP` before closing the Bluetooth link, even if this session never called `stream()`.
+   * Waits up to 2 seconds for an acknowledgment before attempting to close the link.
+   * @returns {Promise<void>} A promise that resolves after cleanup, even if the command or link closure fails.
+   */
+  override disconnect = (): Promise<void> => {
+    this.disconnecting ??= Promise.resolve()
+      .then(async () => {
+        this.connectionGeneration++
+        this.requestQueue = Promise.resolve()
+        this.isStreaming = false
+        this.clearPendingFrame(new Error("CTS500 disconnected"))
+
+        try {
+          if (this.hasDisconnectLink()) {
+            // The scale can still be uploading from an earlier connection.
+            const command = this.commands.STOP_WEIGHT_MEAS as Uint8Array
+            const response = this.waitForFrame(
+              (frame) => this.isAcknowledgment(frame, command),
+              CTS500_RESPONSE_TIMEOUT_MS,
+              command[1],
+            )
+            const write = Promise.resolve().then(() => this.write("cts500", "tx", command, 0))
+            // An acknowledgment proves the write reached the scale, even if the transport is still settling.
+            await Promise.race([response, write.then(() => response)])
+          }
+        } finally {
+          this.clearPendingFrame(new Error("CTS500 disconnected"))
+          this.bufferedFrames = new Uint8Array(0)
+          await this.disconnectTransport()
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        this.disconnecting = undefined
+      })
+
+    return this.disconnecting
+  }
+
+  protected hasDisconnectLink(): boolean {
+    return this.isConnected()
+  }
+
+  protected disconnectTransport(): void | Promise<void> {
+    this.disconnectGatt()
   }
 
   /**
@@ -306,6 +358,7 @@ export class CTS500 extends Device implements ICTS500 {
    * @returns {Promise<void>} A promise that resolves once upload mode has been enabled.
    */
   stream = async (duration = 0): Promise<void> => {
+    const generation = this.connectionGeneration
     this.resetPacketTracking()
     this.resetSessionData()
     this.isStreaming = true
@@ -320,13 +373,17 @@ export class CTS500 extends Device implements ICTS500 {
           this.isWeightFrame(frame),
       )
     } catch (error) {
-      this.isStreaming = false
+      if (generation === this.connectionGeneration) {
+        this.isStreaming = false
+      }
       throw error
     }
 
     if (duration > 0) {
       await new Promise((resolve) => setTimeout(resolve, duration))
-      await this.stop()
+      if (generation === this.connectionGeneration) {
+        await this.stop()
+      }
     }
   }
 
@@ -336,14 +393,7 @@ export class CTS500 extends Device implements ICTS500 {
    */
   stop = async (): Promise<void> => {
     this.isStreaming = false
-    const command = this.commands.STOP_WEIGHT_MEAS as Uint8Array
-    await this.queryFrame(
-      command,
-      // Some devices answer STOP with a typed `05 80 AB` response instead of a 6-byte echo.
-      (frame) =>
-        this.isAckFrame(frame, command[1], [command[2], command[3], command[4]]) ||
-        this.isCommandResponse(frame, command[1]),
-    )
+    await this.expectAck(this.commands.STOP_WEIGHT_MEAS as Uint8Array)
   }
 
   /**
@@ -470,21 +520,28 @@ export class CTS500 extends Device implements ICTS500 {
     message: string | Uint8Array | undefined,
     match: (frame: Uint8Array) => boolean,
   ): Promise<Uint8Array | undefined> => {
+    const generation = this.connectionGeneration
+    const isClosing = () => this.disconnecting !== undefined || generation !== this.connectionGeneration
     return await this.enqueueRequest(async () => {
+      if (isClosing()) {
+        throw new Error("CTS500 disconnected")
+      }
+
       const waitForFrame = this.waitForFrame(
         match,
         CTS500_RESPONSE_TIMEOUT_MS,
         message instanceof Uint8Array ? message[1] : undefined,
       )
-      // The wait can reject before it is awaited: when the write fails, or when the timeout fires during a slow write.
-      // Mark it as handled so Node does not report an unhandled rejection. The await below still rethrows the error.
+      // The response can time out or be canceled while the transport write is still pending.
       void waitForFrame.catch(() => undefined)
 
       try {
         await this.write("cts500", "tx", message, 0)
         return await waitForFrame
       } catch (error) {
-        this.clearPendingFrame(error instanceof Error ? error : new Error(String(error)))
+        if (!isClosing()) {
+          this.clearPendingFrame(error instanceof Error ? error : new Error(String(error)))
+        }
         throw error
       }
     })
@@ -494,12 +551,15 @@ export class CTS500 extends Device implements ICTS500 {
    * Sends a command that should be acknowledged with either a 6-byte echo frame or a typed `05 80 <opcode>` response.
    */
   private expectAck = async (command: Uint8Array): Promise<void> => {
+    await this.queryFrame(command, (frame) => this.isAcknowledgment(frame, command))
+  }
+
+  /**
+   * Checks whether a frame acknowledges the command with a 6-byte echo or a typed response.
+   */
+  private isAcknowledgment = (frame: Uint8Array, command: Uint8Array): boolean => {
     const opcode = command[1]
-    await this.queryFrame(
-      command,
-      (frame) =>
-        this.isAckFrame(frame, opcode, [command[2], command[3], command[4]]) || this.isCommandResponse(frame, opcode),
-    )
+    return this.isAckFrame(frame, opcode, [command[2], command[3], command[4]]) || this.isCommandResponse(frame, opcode)
   }
 
   /**

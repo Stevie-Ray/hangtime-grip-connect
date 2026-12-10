@@ -121,24 +121,68 @@ export function createDevice(deviceKey: string): { device: CliDevice; name: stri
   return { device: new def.class() as unknown as CliDevice, name: def.name }
 }
 
+const DISCONNECT_TIMEOUT_MS = 3000
+
+/** Give pending native work time to finish before forcing the process to exit. */
+export function exitAfterPendingWork(exitCode: number): void {
+  process.exitCode ??= exitCode
+  setTimeout(() => process.exit(), DISCONNECT_TIMEOUT_MS).unref()
+}
+
+async function disconnectWithTimeout(device: CliDevice): Promise<void> {
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      Promise.resolve().then(() => device.disconnect()),
+      new Promise<void>((resolve) => {
+        timeout = setTimeout(resolve, DISCONNECT_TIMEOUT_MS)
+      }),
+    ])
+  } catch {
+    // Disconnect is best effort.
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
 /** Register signal handlers and perform cleanup before exit. */
-export function setupSignalHandlers(device: CliDevice, onCleanup?: () => void): () => void {
+function setupSignalHandlers(disconnect: () => Promise<void>, onCleanup?: () => void): () => void {
+  let exiting = false
   const handler = () => {
-    onCleanup?.()
+    if (exiting) process.exit()
+    exiting = true
+    exitAfterPendingWork(0)
+
     try {
-      device.disconnect()
-    } catch {
-      // best-effort cleanup
+      onCleanup?.()
+    } finally {
+      void disconnect().then(() => {
+        if (process.stdin.isTTY) {
+          process.stdin.setRawMode(false)
+          process.stdin.pause()
+        }
+      })
     }
-    process.exit(0)
   }
 
+  const onKeypress = (_str: string, key: readline.Key) => {
+    if (key.ctrl && key.name === "c") handler()
+  }
+  if (process.stdin.isTTY) {
+    const wasFlowing = process.stdin.readableFlowing
+    readline.emitKeypressEvents(process.stdin)
+    process.stdin.on("keypress", onKeypress)
+    if (!wasFlowing) process.stdin.pause()
+  }
   process.on("SIGINT", handler)
   process.on("SIGTERM", handler)
 
   return () => {
-    process.removeListener("SIGINT", handler)
-    process.removeListener("SIGTERM", handler)
+    if (!exiting) {
+      process.removeListener("SIGINT", handler)
+      process.removeListener("SIGTERM", handler)
+      process.stdin.removeListener("keypress", onKeypress)
+    }
   }
 }
 
@@ -242,23 +286,26 @@ export async function connectAndRun(
     device
       .connect(async () => {
         spinner?.succeed(t("menu.connected-to-device", { name: pc.bold(name) }))
-        const cleanupSignalHandlers = setupSignalHandlers(device, options.onSignal)
-
-        if (options.setupDefaultNotify !== false) {
-          setupNotify(device, ctx)
-        }
+        let disconnecting: Promise<void> | undefined
+        const disconnect = () => (disconnecting ??= disconnectWithTimeout(device))
+        const cleanupSignalHandlers = setupSignalHandlers(disconnect, options.onSignal)
 
         try {
-          await callback(device)
-          resolve()
-        } catch (error: unknown) {
-          reject(error instanceof Error ? error : new Error(String(error)))
-        } finally {
-          cleanupSignalHandlers()
-          device.disconnect()
-          if (!ctx.json && options.printDisconnectedMessage !== false) {
-            console.log(pc.dim(`\n${t("menu.disconnected")}`))
+          try {
+            if (options.setupDefaultNotify !== false) {
+              setupNotify(device, ctx)
+            }
+            await callback(device)
+          } finally {
+            await disconnect()
+            cleanupSignalHandlers()
+            if (!ctx.json && options.printDisconnectedMessage !== false) {
+              console.log(pc.dim(`\n${t("menu.disconnected")}`))
+            }
           }
+          resolve()
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error(String(error)))
         }
       })
       .catch((error: unknown) => {

@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { describe, it } from "node:test"
 
 import { CTS500, ForceBoard, FrezDyno, lookupFrezDynoCoefficient } from "../dist/index.js"
-import { captureNotifications, frezRawWeightPacket } from "./helpers.mjs"
+import { captureNotifications, cts500Frame, cts500WeightFrame, frezRawWeightPacket } from "./helpers.mjs"
 
 describe("device behavior", () => {
   it("requires activity to remain above or below threshold for the configured duration", async () => {
@@ -376,5 +376,62 @@ describe("device behavior", () => {
     await device.stream(1)
 
     assert.equal(stopped, true)
+  })
+
+  it("keeps activity detection enabled when a START write from a previous CTS500 session fails", async () => {
+    const device = new CTS500()
+    const { promise: firstWrite, reject: failFirstWrite } = Promise.withResolvers()
+    const { promise: firstStart, resolve: recordFirstStart } = Promise.withResolvers()
+    const activitySamples = []
+    let startCount = 0
+    device.isConnected = () => true
+    device.activityCheck = (weight) => activitySamples.push(weight)
+    device.write = async (_serviceId, _characteristicId, message) => {
+      if (message === device.commands.START_WEIGHT_MEAS && ++startCount === 1) {
+        recordFirstStart()
+        await firstWrite
+        return
+      }
+      device.handleNotifications(cts500Frame([0x05, 0x80, message[1], 0, 0, 0]))
+    }
+
+    const oldStream = assert.rejects(device.stream(), /old START write failed/)
+    await firstStart
+    await device.disconnect()
+    await device.stream()
+
+    failFirstWrite(new Error("old START write failed"))
+    await oldStream
+    device.handleNotifications(cts500WeightFrame(12.34))
+
+    assert.deepEqual(activitySamples, [12.34])
+  })
+
+  it("disconnects a CTS500 when the stop write and acknowledgment both stall", { timeout: 5000 }, async () => {
+    const device = new CTS500()
+    const writes = []
+    const { promise: wroteBattery, resolve: recordBattery } = Promise.withResolvers()
+    let closed = false
+    device.isConnected = () => !closed
+    device.disconnectTransport = () => {
+      closed = true
+    }
+    device.write = async (_serviceId, _characteristicId, message) => {
+      writes.push(message[1])
+      if (message === device.commands.STOP_WEIGHT_MEAS) {
+        await new Promise(() => undefined)
+      } else {
+        recordBattery()
+      }
+    }
+
+    const battery = assert.rejects(device.battery(), /disconnected/)
+    const temperature = assert.rejects(device.temperature(), /disconnected/)
+    await wroteBattery
+    await device.disconnect()
+    await Promise.all([battery, temperature])
+
+    assert.deepEqual(writes, [device.commands.GET_BATTERY_VOLTAGE[1], 0xab])
+    assert.equal(closed, true)
   })
 })

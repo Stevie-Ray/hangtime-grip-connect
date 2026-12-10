@@ -59,10 +59,37 @@ describe("WebBluetoothMock", () => {
       assert.equal(connected, true, `${device.constructor.name} should call the success callback`)
       assert.equal(device.isConnected(), true, `${device.constructor.name} should report connected`)
 
-      device.disconnect()
+      await device.disconnect()
 
       assert.equal(device.isConnected(), false, `${device.constructor.name} should report disconnected`)
     }
+  })
+
+  it("waits for the CTS500 stop acknowledgment before disconnecting a session that never streamed", async (t) => {
+    const device = new CTS500()
+    const bluetoothDevice = createDeviceMockFromGripDevice(device)
+    installWebBluetoothMock(t, new WebBluetoothMock([bluetoothDevice]))
+    await device.connect(
+      () => undefined,
+      (error) => assert.fail(error.message),
+    )
+
+    const service = device.services.find(({ id }) => id === "cts500")
+    const uart = bluetoothDevice.getServiceMock(service.uuid)
+    const tx = uart.getCharacteristicMock(service.characteristics.find(({ id }) => id === "tx").uuid)
+    const rx = uart.getCharacteristicMock(service.characteristics.find(({ id }) => id === "rx").uuid)
+    const { promise: wroteStop, resolve: recordStop } = Promise.withResolvers()
+    tx.writeValueWithoutResponse = async (value) => recordStop([...value])
+
+    const disconnecting = device.disconnect()
+    assert.equal(device.disconnect(), disconnecting)
+    assert.deepEqual(await wroteStop, [0x05, 0xab, 0, 0, 0, 0xb0])
+    assert.equal(bluetoothDevice.gatt.connected, true)
+
+    rx.emitValueChanged(new Uint8Array([0x05, 0x80, 0xab, 0, 0, 0, 0x30]))
+    await disconnecting
+
+    assert.equal(bluetoothDevice.gatt.connected, false)
   })
 
   it("wires discovered characteristics into read, write, and notification paths", async (t) => {

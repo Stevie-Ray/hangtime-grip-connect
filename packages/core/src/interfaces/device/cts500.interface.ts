@@ -9,6 +9,13 @@ export type CTS500SamplingRate = 10 | 20 | 40 | 80 | 160 | 320
  */
 export interface ICTS500 extends IDevice {
   /**
+   * Sends `STOP` before closing the Bluetooth link, even if this session never called `stream()`.
+   * Waits up to 2 seconds for an acknowledgment before attempting to close the link.
+   * @returns {Promise<void>} A promise that resolves after cleanup, even if the command or link closure fails.
+   */
+  disconnect(): Promise<void>
+
+  /**
    * Retrieves battery voltage from the device.
    * The returned string is the voltage in volts with two decimal places.
    * @returns {Promise<string | undefined>} A Promise that resolves with the battery voltage.
