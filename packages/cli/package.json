@@ -64,7 +64,7 @@
   },
   "devDependencies": {
     "@types/asciichart": "^1.5.8",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@typescript/native": "npm:typescript@^7.0.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
