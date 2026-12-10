@@ -1,6 +1,6 @@
 {
   "name": "@hangtime/grip-connect-runtime",
-  "version": "0.15.2",
+  "version": "0.15.3",
   "description": "Runtime adapter for Grip Connect devices",
   "keywords": [
     "auroraboard",
@@ -52,7 +52,7 @@
     "build": "npm run clean && tsc --build"
   },
   "dependencies": {
-    "@hangtime/grip-connect": "^0.15.1",
+    "@hangtime/grip-connect": "^0.15.3",
     "webbluetooth": "^7.1.1"
   },
   "devDependencies": {

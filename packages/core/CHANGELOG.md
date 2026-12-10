@@ -1,5 +1,26 @@
 # @hangtime/grip-connect
 
+## 0.15.3
+
+### Patch Changes
+
+- b206943: Document the Huaying Scales CTS-300/CTS-500 models and their differences.
+- fb7d1b8: CTS500 weights below zero came out positive. The scale sends the sign as bit `0x10` of the status byte, and
+  the client ignored it. For example, an empty scale after a tare under 2 kg reported 2.00 kg instead of -2.00 kg.
+  Weight frames and `weight()` now return negative values.
+- 5ce8e40: Stop CTS500 weight uploads before closing the Bluetooth connection, even if the current session never started
+  a stream. Await `disconnect()` before exiting to give the scale time to acknowledge the stop command. The CLI gives
+  disconnect up to three seconds on shutdown and exits immediately on a second Ctrl+C.
+- 441fc14: CTS500 command timeouts now use the error name `CTS500TimeoutError` and include the command opcode. Tare
+  commands that receive no acknowledgment log a warning.
+- 7afc24f: Accept typed CTS500 command responses as well as command echoes, so stopping a timed stream can complete on
+  firmware that sends a typed response. A weight sample can acknowledge a tare while the scale is idle.
+- b80ed05: A CTS500 command whose Bluetooth write fails, or whose write outlasts the response timeout, no longer leaves
+  an unhandled promise rejection behind. The command still rejects with the error. Before, with default Node settings, a
+  process that uses the runtime or the CLI crashed on the unhandled rejection, even when the caller caught the error.
+- 6e7f67d: CTS500 `zero()` sent the malformed frame `05 00 00 00 00 05` and never reached the device. It now sends
+  opcode `0x86` and really updates the hardware zero point, which the device can keep after a restart.
+
 ## 0.15.1
 
 ### Patch Changes
