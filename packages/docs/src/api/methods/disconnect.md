@@ -24,8 +24,8 @@ disconnect(): Promise<void>
 
 ## Returns
 
-`void` for the base browser device. The [CTS500](/devices/cts500#disconnecting) and asynchronous platform adapters
-return `Promise<void>`. Awaiting `disconnect()` works with either signature.
+`void` for the base browser device. The [CTS500](/devices/cts500) and asynchronous platform adapters return
+`Promise<void>`. Awaiting `disconnect()` works with either signature.
 
 ## Example
 

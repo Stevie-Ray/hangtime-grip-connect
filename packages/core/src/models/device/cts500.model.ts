@@ -70,10 +70,9 @@ interface PendingFrame {
 }
 
 /**
- * Represents the CTS500 Climbing Training Scale, marketed as "Jlyscales CTS500".
- * Supplier: Hunan Jinlian Cloud Information Technology Co., Ltd.
+ * Represents the Huaying Scales CTS-300/CTS-500 smart training scales.
+ * Manufactured by Hunan Jinlian Cloud Information Technology Co., Ltd.
  * {@link https://www.huaying-scales.com/}
- * {@link https://www.alibaba.com/product-detail/Mini-Climbing-Training-Scale-CTS500-Aluminum_1601637814595.html}
  */
 export class CTS500 extends Device implements ICTS500 {
   // Device.disconnect is an instance field, so super.disconnect is unavailable.

@@ -112,7 +112,7 @@ The runtime package re-exports all device classes from the core library with Nod
 | Class           | Device                                                                                                                                       |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Climbro`       | Climbro                                                                                                                                      |
-| `CTS500`        | Jlyscales CTS500                                                                                                                             |
+| `CTS500`        | Huaying Scales CTS-300/CTS-500                                                                                                               |
 | `Entralpi`      | Entralpi                                                                                                                                     |
 | `ForceBoard`    | PitchSix Force Board                                                                                                                         |
 | `FrezDyno`      | Frez Dyno                                                                                                                                    |

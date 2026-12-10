@@ -20,7 +20,7 @@ hangboards, dynamometers, plates, and LED system boards used by climbers. It sup
   [PitchSix Force Board](https://pitchsix.com/products/force-board-portable),
   [Frez Dyno](https://shop.frez.app/products/pre-order-frez-dyno),
   [Weiheng WH-C06](https://weihengmanufacturer.com/products/wh-c06-bluetooth-300kg-hanging-scale/),
-  [Jlyscales CTS500](https://www.alibaba.com/product-detail/Mini-Climbing-Training-Scale-CTS500-Aluminum_1601637814595.html)
+  [Huaying Scales CTS-300/CTS-500](/devices/cts500)
 - **Scales / force plates:** [Entralpi](https://entralpi.com/)
 - **LED system boards:** Aurora Board, [Tension Board](https://tensionclimbing.com/product/tension-board-2/),
   [Grasshopper Board](https://grasshopperclimbing.com/products/),

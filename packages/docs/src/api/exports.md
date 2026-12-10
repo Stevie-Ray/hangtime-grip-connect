@@ -23,7 +23,7 @@ Use to instantiate and connect to a device. Example: `new Motherboard()` or `new
 | `ForceBoard`    | PitchSix Force Board           |
 | `Entralpi`      | Entralpi / Lefu / Unique CW275 |
 | `Climbro`       | Climbro                        |
-| `CTS500`        | Jlyscales CTS500               |
+| `CTS500`        | Huaying Scales CTS-300/CTS-500 |
 | `mySmartBoard`  | mySmartBoard                   |
 | `SmartBoardPro` | SmartBoard Pro                 |
 | `WHC06`         | Weiheng WH-C06                 |
@@ -43,7 +43,7 @@ Use for TypeScript types when typing variables, parameters, or return values. Ex
 | Type             | Device                         |
 | ---------------- | ------------------------------ |
 | `IClimbro`       | Climbro                        |
-| `ICTS500`        | Jlyscales CTS500               |
+| `ICTS500`        | Huaying Scales CTS-300/CTS-500 |
 | `IEntralpi`      | Entralpi / Lefu / Unique CW275 |
 | `IForceBoard`    | PitchSix Force Board           |
 | `IMotherboard`   | Griptonite Motherboard         |

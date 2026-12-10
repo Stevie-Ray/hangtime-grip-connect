@@ -4,8 +4,8 @@ import { CTS500 as CTS500Base } from "@hangtime/grip-connect"
 import type { WriteCallback } from "@hangtime/grip-connect/src/interfaces/callback.interface.js"
 
 /**
- * Represents a Jlyscales CTS500 device.
- * {@link https://www.alibaba.com/product-detail/Mini-Climbing-Training-Scale-CTS500-Aluminum_1601637814595.html}
+ * Represents the Huaying Scales CTS-300/CTS-500 smart training scales.
+ * {@link https://www.huaying-scales.com/}
  */
 export class CTS500 extends CTS500Base {
   device?: BleDevice

@@ -34,9 +34,9 @@ export function setupDeviceList(isConnected = false) {
     },
     {
       key: "cts500",
-      name: "Jlyscales CTS500",
-      shortDescription: "China-made lookalike of the Tindeq Progressor",
-      url: "https://www.alibaba.com/product-detail/Mini-Climbing-Training-Scale-CTS500-Aluminum_1601637814595.html",
+      name: "Huaying Scales CTS-300/CTS-500",
+      shortDescription: "Smart training scales for measuring force",
+      url: "https://www.huaying-scales.com/",
     },
     {
       key: "motherboard",

@@ -1,5 +1,5 @@
 /**
- * Device definition for the Jlyscales CTS500.
+ * Device definition for the Huaying Scales CTS-300/CTS-500 smart training scales.
  */
 
 import select from "@inquirer/select"
