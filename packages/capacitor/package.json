@@ -49,12 +49,15 @@
     "build": "tsc --build"
   },
   "dependencies": {
-    "@capacitor-community/bluetooth-le": "^8.4.0",
-    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor-community/bluetooth-le": "^9.0.0",
+    "@capacitor/filesystem": "^9.0.0",
     "@hangtime/grip-connect": "^0.15.3"
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@^7.0.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
+  },
+  "peerDependencies": {
+    "@capacitor/core": "^9.0.0"
   }
 }

@@ -47,8 +47,6 @@ Learn more: [Documentation](https://stevie-ray.github.io/hangtime-grip-connect/)
 npx @hangtime/cli
 ```
 
-> The CLI requires Node.js 22 or newer
-
 ![Force-Sensing Climbing Devices](https://github.com/user-attachments/assets/cfee765d-fd86-4f8e-bfd8-bef50adb9c5a)
 
 ## Install

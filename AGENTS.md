@@ -21,7 +21,7 @@ analyzing data from hangboards, dynamometers, and LED system boards.
 
 ### Requirements
 
-- Node.js 22+
+- Node.js 24+
 - npm 10+
 
 ### Installation

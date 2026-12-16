@@ -271,5 +271,5 @@ npx @hangtime/cli --json progressor peak-force-mvc
 
 ## Requirements
 
-- [Node.js](https://nodejs.org/) 22+
+- [Node.js](https://nodejs.org/) 24+
 - A Bluetooth adapter
