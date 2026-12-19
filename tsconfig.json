@@ -1,5 +1,7 @@
 {
   "include": ["packages/**/src/**/*", "examples/**/src/**/*"],
+  // Expo checks its JSX and path aliases with examples/react-native/tsconfig.json.
+  "exclude": ["examples/react-native"],
   "references": [
     { "path": "packages/capacitor" },
     { "path": "packages/cli" },
