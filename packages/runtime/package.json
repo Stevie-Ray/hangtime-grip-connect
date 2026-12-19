@@ -1,6 +1,6 @@
 {
   "name": "@hangtime/grip-connect-runtime",
-  "version": "0.15.3",
+  "version": "0.16.0",
   "description": "Runtime adapter for Grip Connect devices",
   "keywords": [
     "auroraboard",

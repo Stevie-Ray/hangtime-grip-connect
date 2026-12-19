@@ -1,5 +1,13 @@
 # @hangtime/grip-connect-capacitor
 
+## 0.16.0
+
+### Minor Changes
+
+- 66b27c7: Require Node.js 24 or newer for the CLI and runtime when running on Node.js.
+
+  Upgrade to Capacitor 9 and Bluetooth LE 9. Capacitor apps now require Node.js 24 or newer to build.
+
 ## 0.15.3
 
 ### Patch Changes
